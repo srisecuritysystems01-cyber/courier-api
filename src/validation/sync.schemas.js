@@ -17,11 +17,9 @@ export function missingParcelFields(p) {
   if (!p.receiverName?.trim()) m.push('receiverName');
   if (!/^\d{10}$/.test(p.receiverPhone)) m.push('receiverPhone');
   if (!p.receiverAddress?.trim()) m.push('receiverAddress');
-  if (!/^\d{6}$/.test(p.pincode)) m.push('pincode');
   if (p.paymentMode === 'COD' && !(p.codAmount > 0)) m.push('codAmount');
-  return m; 
+  return m;
 }
-
 export const awbCheckSchema = z.object({
   awbs: z.array(z.string().min(1).max(60)).max(1000),
 });
