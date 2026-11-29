@@ -30,14 +30,18 @@ export const parcelSchema = z
     awb: z.string().min(3).max(60).regex(/^\S+$/, 'AWB cannot contain spaces'),
     partner: z.enum(['ST_COURIER', 'FRANCH_EXPRESS']),
     direction: z.enum(['INBOUND', 'OUTBOUND']),
+    
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     receiverName: text(200),
    status: z.preprocess(
   (v) => (v === 'OUT_FOR_DELIVERY' ? 'RECEIVED' : v), 
   z.enum(['RECEIVED', 'DELIVERED', 'UNDELIVERED', 'RTO', 'BOOKED', 'DISPATCHED']),
 ),
+dialConfirmed: z.boolean().default(false),
 receiverPhone: phone,
 alternatePhone: phone, 
+    photoAt: z.string().nullable().default(null),
+    autoStatusApplied: z.boolean().default(false),
     receiverAddress: text(500),
     pincode,
     landmark: text(120),

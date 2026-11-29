@@ -2,9 +2,13 @@ import { Parcel } from '../models/Parcel.js';
 import { User } from '../models/User.js';
 import { toClient } from '../models/transform.js';
 import { awbCheckSchema, missingParcelFields, NEEDS_DETAILS, parcelSchema, pushSchema, userSchema } from '../validation/sync.schemas.js';
-
+import { runAutoStatus } from '../utils/auto-status.js';
 const LOCKED = ['DELIVERED', 'DISPATCHED'];
 
+const LOCK_FIELDS = ['awb','partner','direction','date','receiverName','receiverPhone','alternatePhone','receiverAddress',
+  'pincode','landmark','senderName','senderPhone','senderAddress','weightKg','pieces','paymentMode','codAmount',
+  'prepaidAmount','collectedAmount','paidBy','remarks','deleted'];
+  
 const PAGE = 1000;
 const CLOSED = ['DELIVERED', 'RTO', 'DISPATCHED'];
 const ENTITIES = {
@@ -47,11 +51,14 @@ export async function push(req, res) {
     }
 if (change.entity === 'parcels') {
   const p = parsed.data;
-  const stored = await Parcel.findById(p.id).select('status updatedAt').lean();
+  const stored = await Parcel.findById(p.id).lean();
 
-  if (stored && LOCKED.includes(stored.status) && p.updatedAt > stored.updatedAt) {
-    rejected.push({ entity: 'parcels', id: p.id, awb: p.awb, reason: 'locked' });
-    continue;
+  if (stored && p.updatedAt > stored.updatedAt && LOCKED.includes(stored.status) && p.status === stored.status) {
+    const edited = LOCK_FIELDS.some((k) => (stored[k] ?? '') !== (p[k] ?? ''));
+    if (edited) {
+      rejected.push({ entity: 'parcels', id: p.id, awb: p.awb, reason: 'locked' });
+      continue;
+    }
   }
   if (!p.deleted) {
     if (NEEDS_DETAILS.includes(p.status)) {
@@ -83,6 +90,7 @@ export async function awbCheck(req, res) {
 }
 
 export async function pull(req, res) {
+    await runAutoStatus().catch((e) => console.error('[auto-status]', e.message));
   const since = req.query.since ? new Date(String(req.query.since)) : new Date(0);
   if (Number.isNaN(since.getTime())) return res.status(400).json({ message: 'Invalid "since"' });
   const startedAt = new Date();
