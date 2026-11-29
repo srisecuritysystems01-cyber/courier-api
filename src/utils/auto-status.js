@@ -41,24 +41,26 @@ export async function runAutoStatus({ force = false } = {}) {
         paidBy: { $cond: [{ $eq: ['$paymentMode', 'COD'] }, { $ifNull: ['$paidBy', AUTO_PAID_BY] }, null] },
       });
     }
-    const res = await Parcel.updateMany(
-      { deleted: false, direction: r.direction, status: r.from, autoStatusApplied: { $ne: true }, date: dateFilter },
-      [{ $set: set }], // pipeline update, so fields can be computed from the parcel itself
-    );
+const res = await Parcel.updateMany(
+  { deleted: false, direction: r.direction, status: r.from, autoStatusApplied: { $ne: true }, date: dateFilter },
+  [{ $set: set }],
+  { updatePipeline: true },
+);
     total += res.modifiedCount;
   }
 
   // One-time repair: parcels auto-delivered earlier with collectedAmount = 0.
   const fixNow = new Date();
-  const fixed = await Parcel.updateMany(
-    { deleted: false, direction: 'INBOUND', status: 'DELIVERED', assignedName: 'Auto', paymentMode: 'COD', codAmount: { $gt: 0 }, collectedAmount: 0 },
-    [{ $set: {
-      collectedAmount: '$codAmount',
-      paidBy: { $ifNull: ['$paidBy', AUTO_PAID_BY] },
-      updatedAt: fixNow.toISOString(),
-      serverUpdatedAt: fixNow,
-    } }],
-  );
+const fixed = await Parcel.updateMany(
+  { deleted: false, direction: 'INBOUND', status: 'DELIVERED', assignedName: 'Auto', paymentMode: 'COD', codAmount: { $gt: 0 }, collectedAmount: 0 },
+  [{ $set: {
+    collectedAmount: '$codAmount',
+    paidBy: { $ifNull: ['$paidBy', AUTO_PAID_BY] },
+    updatedAt: fixNow.toISOString(),
+    serverUpdatedAt: fixNow,
+  } }],
+  { updatePipeline: true },
+);
   total += fixed.modifiedCount;
 
   if (total) console.log(`[auto-status] updated ${total} parcels`);
