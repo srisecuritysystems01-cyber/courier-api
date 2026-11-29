@@ -16,16 +16,16 @@ export async function connectDb() {
     console.log('[db] connected');
   });
 
-  for (;;) {
-    try {
-      await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 4000 });
-      await seedAdmin();
-   await migrateLegacy();
-     await runAutoStatus({ force: true });
-      return;
-    } catch (err) {
-      console.error(`[db] cannot connect (${err.message}). Retrying in 5s...`);
-      await new Promise((r) => setTimeout(r, 5000));
-    }
+for (;;) {
+  try {
+    await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 4000 });
+    break;
+  } catch (err) {
+    console.error(`[db] cannot connect (${err.message}). Retrying in 5s...`);
+    await new Promise((r) => setTimeout(r, 5000));
   }
+}
+for (const task of [seedAdmin, migrateLegacy, () => runAutoStatus({ force: true })]) {
+  try { await task(); } catch (err) { console.error('[db] startup task failed:', err); }
+}
 }
